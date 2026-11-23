@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa en vivo · Find my child</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS (OpenStreetMap gratuito) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="app-body">
+
+  <!-- Banner Offline -->
+  <div id="offlineBanner" class="offline-banner" role="alert">
+    Sin conexión. Mostrando la última ubicación registrada…
+  </div>
+
+  <div class="app-shell">
+    <!-- Barra lateral escritorio -->
+    <aside class="app-sidebar">
+      <div>
+        <div class="sidebar-brand">
+          <a href="padres.html" class="brand brand--light">
+            <svg width="32" height="32" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <path d="M18 2C11.37 2 6 7.37 6 14C6 22.5 18 34 18 34C18 34 30 22.5 30 14C30 7.37 24.63 2 18 2Z" fill="#FFD100"/>
+              <circle cx="14.5" cy="13" r="1.6" fill="#0033A0"/>
+              <circle cx="21.5" cy="13" r="1.6" fill="#0033A0"/>
+              <path d="M14 17.2C15.1 18.8 16.5 19.5 18 19.5C19.5 19.5 20.9 18.8 22 17.2" stroke="#0033A0" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span>Find my child</span>
+          </a>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Menú de padres">
+          <button type="button" class="sidebar-link is-active js-tab" data-tab="mapa">
+            <span class="sidebar-link__left">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+              Mapa en vivo
+            </span>
+          </button>
+
+          <button type="button" class="sidebar-link js-tab" data-tab="historial">
+            <span class="sidebar-link__left">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              Historial de abordaje
+            </span>
+          </button>
+
+          <button type="button" class="sidebar-link js-tab" data-tab="notificaciones">
+            <span class="sidebar-link__left">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              Notificaciones
+            </span>
+            <span id="alertCountBadge" class="nav-count">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <button type="button" id="logoutBtn" class="btn-logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          Cerrar sesión
+        </button>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <div class="app-main">
+      <header class="app-topbar">
+        <div>
+          <h1 id="pageTitle" class="app-topbar__title">Mapa en vivo</h1>
+          <p id="pageSubtitle" class="app-topbar__subtitle">Seguimiento escolar en tiempo real</p>
+        </div>
+
+        <div class="topbar-user">
+          <div id="studentChip" class="student-chip">Cargando alumno…</div>
+          <div class="user-pill">
+            <span id="userAvatar" class="user-avatar">ML</span>
+            <div class="user-meta">
+              <span id="userName" class="user-meta__name">Padre de familia</span>
+              <span class="user-meta__role">Cuenta familiar</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <div id="statusBanner" class="alert-banner" role="alert"></div>
+
+        <!-- TAB 1: MAPA EN VIVO (P-M1-01) -->
+        <section id="tab-mapa" class="app-section is-active">
+          <div class="tracking-grid">
+            <!-- Mapa Leaflet -->
+            <div class="panel-card map-card">
+              <div class="map-card__bar">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <strong id="mapRouteTitle">Cargando ruta…</strong>
+                  <span class="badge-live">
+                    <span class="badge-live__dot"></span>
+                    En vivo
+                  </span>
+                </div>
+                <button type="button" id="centerBusBtn" class="btn btn-navy btn-sm">
+                  Centrar autobús
+                </button>
+              </div>
+              <div id="parentMap" class="map-canvas" aria-label="Mapa de seguimiento en tiempo real"></div>
+            </div>
+
+            <!-- Columna de información y paradas -->
+            <div>
+              <div class="panel-card">
+                <div class="eta-box">
+                  <div class="eta-box__top">
+                    <span id="busNumberLabel" class="eta-box__bus">Autobús --</span>
+                    <span id="busStatusBadge" class="status-badge status-badge--route">En ruta</span>
+                  </div>
+                  <div class="eta-box__label">Estado del trayecto</div>
+                  <div id="busEtaText" class="eta-box__value">Calculando…</div>
+                  <div id="myStopHighlight" class="eta-box__stop">Tu parada: --</div>
+                </div>
+
+                <div class="bus-specs">
+                  <div class="spec-item">
+                    <span class="spec-item__label">Operador</span>
+                    <span id="busDriver" class="spec-item__value">--</span>
+                  </div>
+                  <div class="spec-item">
+                    <span class="spec-item__label">Placas</span>
+                    <span id="busPlates" class="spec-item__value">--</span>
+                  </div>
+                  <div class="spec-item">
+                    <span class="spec-item__label">Velocidad</span>
+                    <span id="busSpeed" class="spec-item__value">-- km/h</span>
+                  </div>
+                </div>
+
+                <p id="busUpdatedAt" class="field-hint" style="margin-top:12px;">
+                  Última señal: sincronizando…
+                </p>
+              </div>
+
+              <!-- Línea de tiempo de paradas -->
+              <div class="panel-card">
+                <h2 class="panel-heading">
+                  <span>Paradas del recorrido</span>
+                  <span id="routeShiftLabel" style="font-size:12.5px; color:var(--text-secondary); font-weight:600;">Turno mañana</span>
+                </h2>
+                <ul id="stopsTimeline" class="timeline">
+                  <li class="timeline-item">Cargando paradas…</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: HISTORIAL DE ABORDAJE (P-M1-02) -->
+        <section id="tab-historial" class="app-section">
+          <div class="panel-card">
+            <h2 class="panel-heading">
+              <span>Historial de abordaje reciente</span>
+              <span id="historyStudentLabel" style="font-size:13px; color:var(--text-secondary); font-weight:600;"></span>
+            </h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Turno</th>
+                    <th>Unidad</th>
+                    <th>Abordaje</th>
+                    <th>Descenso</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: CENTRO DE NOTIFICACIONES (P-M1-03) -->
+        <section id="tab-notificaciones" class="app-section">
+          <div class="panel-card">
+            <h2 class="panel-heading">
+              <span>Avisos de tu escuela y ruta</span>
+              <span style="font-size:12.5px; color:var(--text-secondary); font-weight:600;">Actualización automática</span>
+            </h2>
+            <div id="alertsList" class="alerts-list">
+              <p style="color:var(--text-secondary);">Cargando notificaciones…</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Barra inferior móvil -->
+  <nav class="mobile-nav" aria-label="Navegación móvil">
+    <button type="button" class="mobile-nav__btn is-active js-tab" data-tab="mapa">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+        <circle cx="12" cy="10" r="3"/>
+      </svg>
+      <span>Mapa</span>
+    </button>
+    <button type="button" class="mobile-nav__btn js-tab" data-tab="historial">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="10"/>
+        <polyline points="12 6 12 12 16 14"/>
+      </svg>
+      <span>Historial</span>
+    </button>
+    <button type="button" class="mobile-nav__btn js-tab" data-tab="notificaciones">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+      </svg>
+      <span>Avisos</span>
+    </button>
+    <button type="button" id="logoutBtnMobile" class="mobile-nav__btn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+        <polyline points="16 17 21 12 16 7"/>
+        <line x1="21" y1="12" x2="9" y2="12"/>
+      </svg>
+      <span>Salir</span>
+    </button>
+  </nav>
+
+  <!-- Toast para nuevas alertas en tiempo real -->
+  <div id="realtimeToast" class="realtime-toast" role="status" aria-live="polite"></div>
+
+  <!-- Scripts -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/padres.js"></script>
+</body>
+</html>
