@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transmisor GPS · Operador · Find my child</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="app-body">
+
+  <!-- Banner Offline -->
+  <div id="offlineBanner" class="offline-banner" role="alert">
+    Sin conexión a internet. Las coordenadas se reanudarán al recuperar señal.
+  </div>
+
+  <!-- Barra superior -->
+  <header class="app-topbar">
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="operador.html" class="brand">
+        <svg width="30" height="30" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <path d="M18 2C11.37 2 6 7.37 6 14C6 22.5 18 34 18 34C18 34 30 22.5 30 14C30 7.37 24.63 2 18 2Z" fill="#FFD100"/>
+          <circle cx="14.5" cy="13" r="1.6" fill="#0033A0"/>
+          <circle cx="21.5" cy="13" r="1.6" fill="#0033A0"/>
+          <path d="M14 17.2C15.1 18.8 16.5 19.5 18 19.5C19.5 19.5 20.9 18.8 22 17.2" stroke="#0033A0" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Find my child</span>
+      </a>
+    </div>
+
+    <div class="topbar-user">
+      <div class="user-pill">
+        <span id="userAvatar" class="user-avatar">OP</span>
+        <div class="user-meta">
+          <span id="userName" class="user-meta__name">Operador</span>
+          <span id="userRoleLabel" class="user-meta__role">Modo transmisor GPS</span>
+        </div>
+      </div>
+      <button type="button" id="logoutBtn" class="btn btn-outline-navy btn-sm">Salir</button>
+    </div>
+  </header>
+
+  <main class="operator-container">
+    <div id="statusBanner" class="alert-banner" role="alert"></div>
+
+    <!-- Tarjeta principal de transmisión -->
+    <section class="operator-hero">
+      <div class="operator-hero__top">
+        <div>
+          <div style="font-size:13px; color:rgba(255,255,255,0.78);">Unidad asignada</div>
+          <h1 id="activeBusTitle" style="font-size:22px; font-weight:800; color:#FFFFFF; margin-top:2px;">
+            Cargando unidad…
+          </h1>
+          <p id="activeBusSub" style="font-size:13px; color:rgba(255,255,255,0.82); margin-top:2px;"></p>
+        </div>
+        <span id="gpsStatusPill" class="gps-pill">
+          <span class="gps-pill__dot"></span>
+          <span id="gpsStatusText">GPS detenido</span>
+        </span>
+      </div>
+
+      <!-- Solo visible para administradores o si hay más de una unidad asignada -->
+      <div id="busSelectorGroup" class="form-group" style="margin-bottom:0;">
+        <label for="busSelector" class="form-label" style="color:rgba(255,255,255,0.9);">
+          Seleccionar autobús a transmitir
+        </label>
+        <select id="busSelector" class="form-select"></select>
+      </div>
+
+      <button type="button" id="toggleGpsBtn" class="btn btn-primary operator-big-btn">
+        Iniciar transmisión GPS
+      </button>
+
+      <p id="wakeLockNote" style="font-size:12.5px; color:rgba(255,255,255,0.78); margin-top:10px;">
+        Mantén esta pestaña abierta durante el trayecto. Al acercarte a menos de 100 m de una parada, se marcará como completada automáticamente.
+      </p>
+    </section>
+
+    <!-- Estado operativo rápido -->
+    <section class="panel-card">
+      <h2 class="panel-heading">
+        <span>Estado del recorrido</span>
+        <span id="currentStateBadge" class="status-badge status-badge--route">En ruta</span>
+      </h2>
+      <div class="quick-status-grid">
+        <button type="button" class="quick-status-btn is-active js-state-btn" data-state="En ruta">
+          En ruta
+        </button>
+        <button type="button" class="quick-status-btn js-state-btn" data-state="Retrasado">
+          Retrasado
+        </button>
+        <button type="button" class="quick-status-btn js-state-btn" data-state="Incidente">
+          Incidente
+        </button>
+      </div>
+    </section>
+
+    <!-- Telemetría en vivo -->
+    <section class="panel-card">
+      <h2 class="panel-heading">
+        <span>Telemetría GPS en vivo</span>
+        <span id="lastSyncLabel" style="font-size:12.5px; color:var(--text-secondary); font-weight:600;">Sin envíos</span>
+      </h2>
+
+      <div class="telemetry-grid">
+        <div class="spec-item">
+          <span class="spec-item__label">Velocidad actual</span>
+          <span id="telSpeed" class="spec-item__value">0 km/h</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-item__label">Precisión GPS</span>
+          <span id="telAccuracy" class="spec-item__value">-- m</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-item__label">Coordenadas</span>
+          <span id="telCoords" class="spec-item__value">--</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-item__label">Siguiente parada</span>
+          <span id="telNextStop" class="spec-item__value">--</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Control y progreso de paradas (Avance automático < 100 m + control manual) -->
+    <section class="panel-card">
+      <div class="panel-heading" style="flex-wrap:wrap; gap:8px;">
+        <span>Paradas de la ruta</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="advanceStopBtn" class="btn btn-navy btn-sm">
+            Marcar llegada
+          </button>
+          <button type="button" id="resetStopsBtn" class="btn btn-outline-navy btn-sm">
+            Reiniciar turno
+          </button>
+        </div>
+      </div>
+      <div id="operatorStopsList" style="display:flex; flex-direction:column; gap:8px;">
+        <p style="color:var(--text-secondary); font-size:14px;">Cargando paradas…</p>
+      </div>
+    </section>
+
+    <!-- Mini mapa de verificación -->
+    <section class="panel-card map-card">
+      <div class="map-card__bar">
+        <strong>Tu posición actual en el mapa</strong>
+        <button type="button" id="sendOnceBtn" class="btn btn-navy btn-sm">
+          Enviar ubicación ahora
+        </button>
+      </div>
+      <div id="operatorMap" class="operator-map" aria-label="Mapa de ubicación del operador"></div>
+    </section>
+  </main>
+
+  <div id="realtimeToast" class="realtime-toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/operador.js"></script>
+</body>
+</html>

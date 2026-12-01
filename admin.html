@@ -70,6 +70,27 @@
               Unidades y rutas
             </span>
           </button>
+
+          <button type="button" class="sidebar-link js-tab" data-tab="gestion">
+            <span class="sidebar-link__left">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+              </svg>
+              Gestión escolar
+            </span>
+          </button>
+
+          <a href="operador.html" class="sidebar-link" style="text-decoration:none; margin-top:6px;">
+            <span class="sidebar-link__left">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a8 8 0 1 0-14.8 0"/>
+                <path d="M12 2v2"/>
+              </svg>
+              Transmisor GPS
+            </span>
+          </a>
         </nav>
       </div>
 
@@ -90,7 +111,7 @@
       <header class="app-topbar">
         <div>
           <h1 id="pageTitle" class="app-topbar__title">Control de flota</h1>
-          <p id="pageSubtitle" class="app-topbar__subtitle">Monitoreo en tiempo real de las 5 unidades escolares</p>
+          <p id="pageSubtitle" class="app-topbar__subtitle">Monitoreo en tiempo real de las unidades escolares</p>
         </div>
 
         <div class="topbar-user">
@@ -118,7 +139,7 @@
             <div class="kpi-card kpi-card--route">
               <div class="kpi-card__label">Unidades en ruta</div>
               <div id="kpiEnRuta" class="kpi-card__value">0</div>
-              <div class="kpi-card__sub">Operación normal</div>
+              <div class="kpi-card__sub">Con señal GPS activa</div>
             </div>
             <div class="kpi-card kpi-card--delayed">
               <div class="kpi-card__label">Retrasadas</div>
@@ -143,13 +164,13 @@
               <div class="map-card__bar">
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                   <strong>Mapa global de flota · CDMX</strong>
-                  <span style="font-size:12.5px; color:var(--text-secondary);">Haz clic en una unidad para inspeccionarla</span>
+                  <span style="font-size:12.5px; color:var(--text-secondary);">Haz clic en una unidad para ver su ruta y paradas</span>
                 </div>
                 <button type="button" id="fitFleetBtn" class="btn btn-navy btn-sm">
                   Ver toda la flota
                 </button>
               </div>
-              <div id="adminMap" class="map-canvas" aria-label="Mapa global de los 5 autobuses escolares"></div>
+              <div id="adminMap" class="map-canvas" aria-label="Mapa global de autobuses escolares"></div>
             </div>
 
             <!-- Columna derecha: listado + control/simulador en vivo -->
@@ -157,7 +178,7 @@
               <div class="panel-card">
                 <h2 class="panel-heading">
                   <span>Flota en operación</span>
-                  <span id="fleetCountLabel" style="font-size:12.5px; color:var(--text-secondary); font-weight:600;">5 unidades</span>
+                  <span id="fleetCountLabel" style="font-size:12.5px; color:var(--text-secondary); font-weight:600;">0 unidades</span>
                 </h2>
 
                 <div id="fleetFilterBar" class="filter-bar">
@@ -165,6 +186,7 @@
                   <button type="button" class="filter-pill" data-filter="En ruta">En ruta</button>
                   <button type="button" class="filter-pill" data-filter="Retrasado">Retrasados</button>
                   <button type="button" class="filter-pill" data-filter="Incidente">Incidentes</button>
+                  <button type="button" class="filter-pill" data-filter="Sin señal">Sin señal</button>
                 </div>
 
                 <div id="fleetList" class="fleet-list">
@@ -211,8 +233,18 @@
                     </button>
                   </div>
                   <p id="simStatusHint" class="field-hint">
-                    Tip de demo: selecciona <strong>Autobús 03</strong> y mueve el GPS para ver cómo se actualiza en vivo en la pantalla de María López.
+                    Modo prueba: selecciona <strong>Autobús 03</strong> y mueve el GPS o usa <strong>Transmisor GPS</strong> desde tu celular.
                   </p>
+                </div>
+
+                <!-- Progreso de paradas de la unidad seleccionada en vivo -->
+                <div style="margin-top:16px;">
+                  <div style="font-weight:700; font-size:13.5px; margin-bottom:8px; color:var(--navy-700);">
+                    Paradas de esta ruta (en vivo)
+                  </div>
+                  <div id="selBusStopsList" style="display:flex; flex-direction:column; gap:6px;">
+                    <p style="color:var(--text-secondary); font-size:13px;">Selecciona una unidad para ver sus paradas.</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -222,7 +254,6 @@
         <!-- TAB 2: ALERTAS MASIVAS (P-M2-03) -->
         <section id="tab-alertas" class="app-section">
           <div class="alerts-composer-grid">
-            <!-- Formulario de emisión -->
             <div class="panel-card">
               <h2 class="panel-heading">
                 <span>Emitir alerta masiva</span>
@@ -286,7 +317,6 @@
               </form>
             </div>
 
-            <!-- Columna derecha: Vista previa en vivo + Historial -->
             <div>
               <div class="panel-card">
                 <h2 class="panel-heading">
@@ -336,6 +366,7 @@
                     <th>Ocupación</th>
                     <th>Velocidad</th>
                     <th>Distancia hoy</th>
+                    <th>Última señal</th>
                     <th>Estado</th>
                     <th>Acción</th>
                   </tr>
@@ -344,6 +375,314 @@
               </table>
             </div>
           </div>
+        </section>
+
+        <!-- TAB 4: GESTIÓN ESCOLAR (CRUD COMPLETO F-02) -->
+        <section id="tab-gestion" class="app-section">
+          <div id="crudBanner" class="alert-banner" role="alert"></div>
+
+          <div class="filter-bar" style="margin-bottom:16px;">
+            <button type="button" class="filter-pill is-active js-crud-tab" data-crud="buses">Autobuses y operadores</button>
+            <button type="button" class="filter-pill js-crud-tab" data-crud="rutas">Rutas y paradas</button>
+            <button type="button" class="filter-pill js-crud-tab" data-crud="alumnos">Alumnos</button>
+            <button type="button" class="filter-pill js-crud-tab" data-crud="usuarios">Usuarios y operadores</button>
+          </div>
+
+          <!-- SUB-TAB CRUD: AUTOBUSES -->
+          <div id="crud-buses" class="js-crud-panel">
+            <div class="panel-card">
+              <h2 class="panel-heading">
+                <span id="busCrudFormTitle">Registrar nuevo autobús</span>
+              </h2>
+              <form id="busCrudForm">
+                <input type="hidden" id="busCrudId">
+                <div class="sim-grid">
+                  <div class="form-group">
+                    <label for="busCrudNumero" class="form-label">Número de unidad</label>
+                    <input type="text" id="busCrudNumero" class="form-input" placeholder="Ej. Autobús 06" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="busCrudRuta" class="form-label">Ruta asignada</label>
+                    <select id="busCrudRuta" class="form-select" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="busCrudOperador" class="form-label">Cuenta de operador GPS</label>
+                    <select id="busCrudOperador" class="form-select"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="busCrudChofer" class="form-label">Nombre visible del chofer</label>
+                    <input type="text" id="busCrudChofer" class="form-input" placeholder="Ej. Carlos Mendoza" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="busCrudPlacas" class="form-label">Placas</label>
+                    <input type="text" id="busCrudPlacas" class="form-input" placeholder="Ej. CDMX-409-B" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="busCrudCapacidad" class="form-label">Capacidad</label>
+                    <input type="number" id="busCrudCapacidad" class="form-input" min="1" max="80" value="30" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="busCrudAlumnos" class="form-label">Alumnos a bordo</label>
+                    <input type="number" id="busCrudAlumnos" class="form-input" min="0" max="80" value="0" required>
+                  </div>
+                </div>
+                <div class="sim-actions">
+                  <button type="submit" id="busCrudSubmitBtn" class="btn btn-primary btn-sm">Guardar autobús</button>
+                  <button type="button" id="busCrudCancelBtn" class="btn btn-outline-navy btn-sm" style="display:none;">Cancelar edición</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel-card">
+              <h2 class="panel-heading"><span>Autobuses registrados</span></h2>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Unidad</th>
+                      <th>Ruta</th>
+                      <th>Chofer / Cuenta GPS</th>
+                      <th>Placas</th>
+                      <th>Capacidad</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crudBusesTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB CRUD: RUTAS Y PARADAS -->
+          <div id="crud-rutas" class="js-crud-panel" style="display:none;">
+            <div class="panel-card">
+              <h2 class="panel-heading">
+                <span id="routeCrudFormTitle">Registrar nueva ruta</span>
+              </h2>
+              <form id="routeCrudForm">
+                <input type="hidden" id="routeCrudId">
+                <div class="sim-grid">
+                  <div class="form-group">
+                    <label for="routeCrudNombre" class="form-label">Nombre de la ruta</label>
+                    <input type="text" id="routeCrudNombre" class="form-input" placeholder="Ej. Ruta Poniente" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="routeCrudRecorrido" class="form-label">Turno / Recorrido</label>
+                    <input type="text" id="routeCrudRecorrido" class="form-input" placeholder="Ej. Matutino" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="routeCrudHora" class="form-label">Hora de salida</label>
+                    <input type="time" id="routeCrudHora" class="form-input" value="07:00" required>
+                  </div>
+                </div>
+                <div class="sim-actions">
+                  <button type="submit" id="routeCrudSubmitBtn" class="btn btn-primary btn-sm">Guardar ruta</button>
+                  <button type="button" id="routeCrudCancelBtn" class="btn btn-outline-navy btn-sm" style="display:none;">Cancelar edición</button>
+                </div>
+              </form>
+
+              <div class="table-wrap" style="margin-top:16px;">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Nombre</th>
+                      <th>Recorrido</th>
+                      <th>Hora salida</th>
+                      <th>Paradas</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crudRoutesTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <h2 class="panel-heading">
+                <span id="stopCrudFormTitle">Registrar parada en ruta</span>
+              </h2>
+              <form id="stopCrudForm">
+                <input type="hidden" id="stopCrudId">
+                <div class="sim-grid">
+                  <div class="form-group">
+                    <label for="stopCrudRuta" class="form-label">Ruta</label>
+                    <select id="stopCrudRuta" class="form-select" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="stopCrudOrden" class="form-label">Orden</label>
+                    <input type="number" id="stopCrudOrden" class="form-input" min="1" value="1" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="stopCrudNombre" class="form-label">Nombre de la parada</label>
+                    <input type="text" id="stopCrudNombre" class="form-input" placeholder="Ej. Parque Lindavista" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="stopCrudHora" class="form-label">Hora programada</label>
+                    <input type="time" id="stopCrudHora" class="form-input" value="07:15" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="stopCrudLat" class="form-label">Latitud</label>
+                    <input type="number" step="0.000001" id="stopCrudLat" class="form-input" placeholder="19.486500" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="stopCrudLng" class="form-label">Longitud</label>
+                    <input type="number" step="0.000001" id="stopCrudLng" class="form-input" placeholder="-99.131200" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="stopCrudEstado" class="form-label">Estado inicial</label>
+                    <select id="stopCrudEstado" class="form-select">
+                      <option value="Pendiente">Pendiente</option>
+                      <option value="Próxima">Próxima</option>
+                      <option value="Completada">Completada</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="sim-actions">
+                  <button type="submit" id="stopCrudSubmitBtn" class="btn btn-primary btn-sm">Guardar parada</button>
+                  <button type="button" id="stopCrudCancelBtn" class="btn btn-outline-navy btn-sm" style="display:none;">Cancelar edición</button>
+                </div>
+              </form>
+
+              <div class="form-group" style="margin-top:18px; max-width:320px;">
+                <label for="crudStopRouteFilter" class="form-label">Ver paradas de la ruta</label>
+                <select id="crudStopRouteFilter" class="form-select"></select>
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Orden</th>
+                      <th>Parada</th>
+                      <th>Hora</th>
+                      <th>Coordenadas</th>
+                      <th>Estado</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crudStopsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB CRUD: ALUMNOS -->
+          <div id="crud-alumnos" class="js-crud-panel" style="display:none;">
+            <div class="panel-card">
+              <h2 class="panel-heading">
+                <span id="studentCrudFormTitle">Registrar alumno</span>
+              </h2>
+              <form id="studentCrudForm">
+                <input type="hidden" id="studentCrudId">
+                <div class="sim-grid">
+                  <div class="form-group">
+                    <label for="studentCrudNombre" class="form-label">Nombre completo del alumno</label>
+                    <input type="text" id="studentCrudNombre" class="form-input" placeholder="Ej. Mateo Hernández" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="studentCrudGrado" class="form-label">Grado / Grupo</label>
+                    <input type="text" id="studentCrudGrado" class="form-input" placeholder="Ej. 4° Primaria A" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="studentCrudTutor" class="form-label">Padre / Tutor</label>
+                    <select id="studentCrudTutor" class="form-select" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="studentCrudRuta" class="form-label">Ruta asignada</label>
+                    <select id="studentCrudRuta" class="form-select" required></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="studentCrudParada" class="form-label">Parada asignada</label>
+                    <select id="studentCrudParada" class="form-select" required></select>
+                  </div>
+                </div>
+                <div class="sim-actions">
+                  <button type="submit" id="studentCrudSubmitBtn" class="btn btn-primary btn-sm">Guardar alumno</button>
+                  <button type="button" id="studentCrudCancelBtn" class="btn btn-outline-navy btn-sm" style="display:none;">Cancelar edición</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel-card">
+              <h2 class="panel-heading"><span>Alumnos registrados</span></h2>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Alumno</th>
+                      <th>Grado</th>
+                      <th>Tutor</th>
+                      <th>Ruta</th>
+                      <th>Parada</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crudStudentsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-TAB CRUD: USUARIOS Y OPERADORES (Edge Function) -->
+          <div id="crud-usuarios" class="js-crud-panel" style="display:none;">
+            <div class="panel-card">
+              <h2 class="panel-heading">
+                <span>Registrar nueva cuenta de acceso</span>
+              </h2>
+              <form id="userCrudForm">
+                <div class="sim-grid">
+                  <div class="form-group">
+                    <label for="userCrudNombre" class="form-label">Nombre completo</label>
+                    <input type="text" id="userCrudNombre" class="form-input" placeholder="Ej. Roberto Sánchez" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="userCrudCorreo" class="form-label">Correo electrónico</label>
+                    <input type="email" id="userCrudCorreo" class="form-input" placeholder="operador2@escuela.edu.mx" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="userCrudPassword" class="form-label">Contraseña temporal</label>
+                    <input type="password" id="userCrudPassword" class="form-input" minlength="6" placeholder="Mínimo 6 caracteres" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="userCrudRol" class="form-label">Rol en el sistema</label>
+                    <select id="userCrudRol" class="form-select" required>
+                      <option value="operador">Operador (Transmisor GPS)</option>
+                      <option value="padre">Padre de familia / Tutor</option>
+                      <option value="admin">Administrador</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="sim-actions">
+                  <button type="submit" id="userCrudSubmitBtn" class="btn btn-primary btn-sm">
+                    Crear cuenta
+                  </button>
+                </div>
+                <p class="field-hint">
+                  La cuenta se crea confirmada al instante mediante Supabase Edge Functions y queda disponible de inmediato en los selectores de autobuses y alumnos.
+                </p>
+              </form>
+            </div>
+
+            <div class="panel-card">
+              <h2 class="panel-heading"><span>Cuentas registradas</span></h2>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Correo</th>
+                      <th>Rol</th>
+                      <th>Estado</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crudUsersTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
         </section>
       </main>
     </div>
@@ -370,6 +709,13 @@
         <path d="M3 12h18"/>
       </svg>
       <span>Unidades</span>
+    </button>
+    <button type="button" class="mobile-nav__btn js-tab" data-tab="gestion">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+      </svg>
+      <span>Gestión</span>
     </button>
     <button type="button" id="logoutBtnMobile" class="mobile-nav__btn">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">

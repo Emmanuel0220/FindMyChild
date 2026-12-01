@@ -1897,3 +1897,135 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   F-01 · VISTA DE OPERADOR / TRANSMISOR GPS (operador.html)
+   (Agregar al final de css/styles.css)
+   ========================================================================== */
+
+.operator-container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+.operator-hero {
+  background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy-600) 100%);
+  color: var(--white);
+  border-radius: var(--radius-xl);
+  padding: 22px 20px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.operator-hero__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.gps-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 12.5px;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: var(--white);
+}
+
+.gps-pill__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: #9CA3AF;
+}
+
+.gps-pill--active {
+  background-color: rgba(34, 197, 94, 0.22);
+  color: #DCFCE7;
+}
+
+.gps-pill--active .gps-pill__dot {
+  background-color: var(--green-500);
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.35);
+}
+
+.gps-pill--error {
+  background-color: rgba(239, 68, 68, 0.25);
+  color: #FEE2E2;
+}
+
+.gps-pill--error .gps-pill__dot {
+  background-color: var(--red-500);
+}
+
+.operator-big-btn {
+  width: 100%;
+  min-height: 58px;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: 14px;
+  margin-top: 14px;
+}
+
+.btn-danger {
+  background-color: var(--red-500);
+  color: var(--white);
+  border: none;
+}
+
+.btn-danger:hover {
+  background-color: #DC2626;
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.operator-map {
+  width: 100%;
+  height: 290px;
+  z-index: 1;
+}
+
+.quick-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.quick-status-btn {
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-default);
+  background-color: var(--white);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quick-status-btn.is-active {
+  border-color: var(--navy-600);
+  background-color: var(--navy-50);
+  color: var(--navy-700);
+}
+
+@media (max-width: 480px) {
+  .quick-status-grid {
+    grid-template-columns: 1fr;
+  }
+}

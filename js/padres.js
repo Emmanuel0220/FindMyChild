@@ -31,11 +31,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   const realtimeToast = document.getElementById('realtimeToast');
   const centerBusBtn = document.getElementById('centerBusBtn');
 
+  // Configuración de detección de pérdida de señal GPS (2 minutos)
+  const SIGNAL_TIMEOUT_MS = 2 * 60 * 1000;
+  const SIGNAL_CHECK_INTERVAL_MS = 15000;
+
   let map = null;
   let busMarker = null;
+  let stopMarkers = new Map();
   let currentBus = null;
   let currentRouteId = null;
+  let currentRouteName = 'Ruta asignada';
+  let currentParadas = [];
+  let currentMyStopId = null;
   let allAlerts = [];
+  let signalCheckTimer = null;
+  let showingSignalWarning = false;
 
   // 1. Conectividad
   function updateOnlineStatus() {
@@ -71,6 +81,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 3. Cerrar sesión
   async function handleLogout() {
+    if (signalCheckTimer) clearInterval(signalCheckTimer);
     await sb.auth.signOut();
     window.location.href = 'login.html';
   }
@@ -101,6 +112,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
+  if (perfil.rol === 'operador') {
+    window.location.href = 'operador.html';
+    return;
+  }
+
   userNameEl.textContent = perfil.nombre_completo;
   userAvatarEl.textContent = getInitials(perfil.nombre_completo);
 
@@ -119,6 +135,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const alumno = alumnos[0];
     currentRouteId = alumno.ruta_id;
+    currentMyStopId = alumno.parada_id;
     studentChip.textContent = `${alumno.nombre_completo} · ${alumno.grado}`;
     historyStudentLabel.textContent = `${alumno.nombre_completo} (${alumno.grado})`;
 
@@ -130,7 +147,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     ]);
 
     const ruta = rutaRes.data;
-    const paradas = paradasRes.data || [];
+    currentRouteName = ruta ? ruta.nombre : 'Ruta asignada';
+    currentParadas = paradasRes.data || [];
     const bus = busRes.data;
     allAlerts = alertasRes.data || [];
 
@@ -138,20 +156,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       routeShiftLabel.textContent = `Recorrido ${ruta.recorrido} · Salida ${formatTime(ruta.hora_salida)}`;
     }
 
-    const miParada = paradas.find((p) => p.id === alumno.parada_id);
+    const miParada = currentParadas.find((p) => p.id === currentMyStopId);
     if (miParada) {
       myStopHighlight.textContent = `Tu parada: ${miParada.nombre} (${formatTime(miParada.hora_programada)})`;
     }
 
-    renderTimeline(paradas, alumno.parada_id);
+    renderTimeline(currentParadas, currentMyStopId);
     renderHistory(bus ? bus.numero : 'Autobús 03', miParada ? miParada.nombre : 'Tu parada');
     renderAlerts(allAlerts);
 
     if (bus) {
       currentBus = bus;
-      updateBusUI(bus, ruta ? ruta.nombre : 'Ruta asignada');
-      initMap(bus, paradas, alumno.parada_id);
-      subscribeRealtime(bus.id, alumno.ruta_id, ruta ? ruta.nombre : 'Ruta asignada');
+      updateBusUI(bus, currentRouteName);
+      initMap(bus, currentParadas, currentMyStopId);
+      subscribeRealtime(bus.id, alumno.ruta_id, currentRouteName);
+      startSignalMonitor();
     } else {
       showStatus('El autobús asignado no tiene un recorrido activo en este momento.', 'notice');
     }
@@ -187,9 +206,11 @@ document.addEventListener('DOMContentLoaded', async () => {
           iconAnchor: isMine ? [11, 11] : [8, 8]
         });
 
-        L.marker([p.lat, p.lng], { icon })
+        const marker = L.marker([p.lat, p.lng], { icon })
           .addTo(map)
-          .bindPopup(`<strong>${escapeHtml(p.nombre)}</strong><br>${isMine ? 'Tu parada · ' : ''}${formatTime(p.hora_programada)} (${escapeHtml(p.estado)})`);
+          .bindPopup(buildStopPopup(p, isMine));
+
+        stopMarkers.set(p.id, marker);
       });
     }
 
@@ -210,7 +231,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     busMarker = L.marker([bus.lat, bus.lng], { icon: busIcon, zIndexOffset: 500 })
       .addTo(map)
-      .bindPopup(`<strong>${escapeHtml(bus.numero)}</strong><br>${escapeHtml(bus.proxima_parada_texto || bus.estado)}`);
+      .bindPopup(buildBusPopup(bus));
 
     centerBusBtn.addEventListener('click', () => {
       if (currentBus && map) {
@@ -220,21 +241,70 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // 7. Actualizar panel del autobús
-  function updateBusUI(bus, routeName) {
-    mapRouteTitle.textContent = `${bus.numero} · ${routeName}`;
-    busNumberLabel.textContent = `${bus.numero} · ${routeName}`;
-    busEtaText.textContent = bus.proxima_parada_texto || bus.estado;
-    busDriver.textContent = bus.chofer;
-    busPlates.textContent = bus.placas;
-    busSpeed.textContent = `${Number(bus.velocidad_kmh).toFixed(0)} km/h`;
-    busUpdatedAt.textContent = `Última señal: ${formatRelativeTime(bus.actualizado_en)}`;
-
-    busStatusBadge.textContent = bus.estado;
-    busStatusBadge.className = 'status-badge ' + getStatusClass(bus.estado);
+  function buildStopPopup(p, isMine) {
+    return `<strong>${escapeHtml(p.nombre)}</strong><br>${isMine ? 'Tu parada · ' : ''}${formatTime(p.hora_programada)} (${escapeHtml(p.estado)})`;
   }
 
-  // 8. Suscripción en tiempo real (Supabase Realtime)
+  function buildBusPopup(bus) {
+    const stale = isSignalStale(bus.actualizado_en);
+    const subtitle = stale
+      ? `Sin señal reciente · Último reporte ${formatRelativeTime(bus.actualizado_en)}`
+      : (bus.proxima_parada_texto || bus.estado);
+    return `<strong>${escapeHtml(bus.numero)}</strong><br>${escapeHtml(subtitle)}`;
+  }
+
+  // 7. Actualizar panel del autobús y estado de señal GPS
+  function isSignalStale(iso) {
+    if (!iso) return true;
+    const elapsed = Date.now() - new Date(iso).getTime();
+    return Number.isNaN(elapsed) || elapsed > SIGNAL_TIMEOUT_MS;
+  }
+
+  function startSignalMonitor() {
+    if (signalCheckTimer) clearInterval(signalCheckTimer);
+    signalCheckTimer = setInterval(() => {
+      if (!currentBus) return;
+      updateBusUI(currentBus, currentRouteName);
+      if (busMarker) {
+        busMarker.setPopupContent(buildBusPopup(currentBus));
+      }
+    }, SIGNAL_CHECK_INTERVAL_MS);
+  }
+
+  function updateBusUI(bus, routeName) {
+    const stale = isSignalStale(bus.actualizado_en);
+    const lastTime = formatRelativeTime(bus.actualizado_en);
+
+    mapRouteTitle.textContent = `${bus.numero} · ${routeName}`;
+    busNumberLabel.textContent = `${bus.numero} · ${routeName}`;
+    busDriver.textContent = bus.chofer;
+    busPlates.textContent = bus.placas;
+    busSpeed.textContent = stale ? '0 km/h' : `${Number(bus.velocidad_kmh).toFixed(0)} km/h`;
+
+    if (stale || bus.estado === 'Sin señal') {
+      busStatusBadge.textContent = 'Sin señal reciente';
+      busStatusBadge.className = 'status-badge status-badge--offline';
+      busEtaText.textContent = 'Esperando señal GPS del operador…';
+      busUpdatedAt.textContent = `Última señal: ${lastTime} (sin reporte reciente)`;
+      showStatus(
+        `${bus.numero} lleva más de 2 minutos sin enviar señal GPS (último reporte: ${lastTime}). Se actualizará automáticamente al reconectar.`,
+        'notice'
+      );
+      showingSignalWarning = true;
+    } else {
+      busStatusBadge.textContent = bus.estado;
+      busStatusBadge.className = 'status-badge ' + getStatusClass(bus.estado);
+      busEtaText.textContent = bus.proxima_parada_texto || bus.estado;
+      busUpdatedAt.textContent = `Última señal: ${lastTime}`;
+
+      if (showingSignalWarning) {
+        hideStatus();
+        showingSignalWarning = false;
+      }
+    }
+  }
+
+  // 8. Suscripción en tiempo real (Supabase Realtime: autobuses, paradas y alertas)
   function subscribeRealtime(busId, routeId, routeName) {
     sb.channel('padres-realtime')
       .on(
@@ -246,7 +316,40 @@ document.addEventListener('DOMContentLoaded', async () => {
           updateBusUI(updated, routeName);
           if (busMarker) {
             busMarker.setLatLng([updated.lat, updated.lng]);
-            busMarker.setPopupContent(`<strong>${escapeHtml(updated.numero)}</strong><br>${escapeHtml(updated.proxima_parada_texto || updated.estado)}`);
+            busMarker.setPopupContent(buildBusPopup(updated));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'paradas', filter: `ruta_id=eq.${routeId}` },
+        (payload) => {
+          const updatedStop = payload.new;
+          const idx = currentParadas.findIndex((p) => p.id === updatedStop.id);
+          const prevStatus = idx >= 0 ? currentParadas[idx].estado : null;
+
+          if (idx >= 0) {
+            currentParadas[idx] = updatedStop;
+          } else {
+            currentParadas.push(updatedStop);
+            currentParadas.sort((a, b) => a.orden - b.orden);
+          }
+
+          renderTimeline(currentParadas, currentMyStopId);
+
+          const marker = stopMarkers.get(updatedStop.id);
+          if (marker) {
+            marker.setPopupContent(buildStopPopup(updatedStop, updatedStop.id === currentMyStopId));
+          }
+
+          if (prevStatus !== updatedStop.estado) {
+            if (updatedStop.id === currentMyStopId && updatedStop.estado === 'Próxima') {
+              showRealtimeToast(`¡Prepárate! El autobús se dirige a tu parada: ${updatedStop.nombre}.`);
+            } else if (updatedStop.id === currentMyStopId && updatedStop.estado === 'Completada') {
+              showRealtimeToast(`El autobús llegó a tu parada: ${updatedStop.nombre}.`);
+            } else if (updatedStop.estado === 'Completada') {
+              showRealtimeToast(`Parada completada: ${updatedStop.nombre}.`);
+            }
           }
         }
       )
@@ -340,6 +443,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   function showStatus(msg, type = 'notice') {
     statusBanner.textContent = msg;
     statusBanner.className = `alert-banner alert-banner--${type} is-visible`;
+  }
+
+  function hideStatus() {
+    statusBanner.className = 'alert-banner';
+    statusBanner.textContent = '';
   }
 
   function showRealtimeToast(msg) {

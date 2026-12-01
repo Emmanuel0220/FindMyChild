@@ -116,12 +116,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function startLockCountdown(lockUntil, email) {
     clearInterval(lockInterval);
+    lockInterval = null;
     submitBtn.disabled = true;
 
     const updateTimer = () => {
       const remaining = Math.max(0, lockUntil - Date.now());
       if (remaining <= 0) {
         clearInterval(lockInterval);
+        lockInterval = null;
         clearAttempts(email);
         hideBanner();
         updateOnlineStatus();
@@ -160,6 +162,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!navigator.onLine) {
       updateOnlineStatus();
+      return;
+    }
+
+    if (!window.fmcSupabase) {
+      showBanner('Ocurrió un problema al conectar. Inténtalo de nuevo.', 'error');
       return;
     }
 
@@ -214,13 +221,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (perfil.rol === 'admin') {
         window.location.href = 'admin.html';
+      } else if (perfil.rol === 'operador') {
+        window.location.href = 'operador.html';
       } else {
         window.location.href = 'padres.html';
       }
     } catch (err) {
-        console.error('Error exacto:', err);
-        showBanner(`Error técnico: ${err.message}`, 'error');
-        resetButton();
+      console.error('Error al iniciar sesión:', err);
+      showBanner('Ocurrió un problema al conectar. Inténtalo de nuevo.', 'error');
+      resetButton();
     }
   });
 
